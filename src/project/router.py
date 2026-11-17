@@ -2,8 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
 
-from project.models import Pet
-from project.schemas import PetCreate, StatusResponse, UserCreate, UserResponse
+from project.schemas import (
+    PetCreate,
+    PetResponse,
+    StatusResponse,
+    UserCreate,
+    UserResponse,
+)
 from project.services import PetService, UserService
 
 router = APIRouter()
@@ -44,16 +49,18 @@ async def get_all_users(user_service: UserServiceDep) -> list[UserResponse]:
     return [UserResponse(name=user.name, email=user.email) for user in users]
 
 
-@router.post("/pets", status_code=status.HTTP_201_CREATED, response_model=Pet)
-async def create_pet(pet: PetCreate, pet_service: PetServiceDep) -> Pet:
+@router.post(
+    "/pets", status_code=status.HTTP_201_CREATED, response_model=PetResponse
+)
+async def create_pet(pet: PetCreate, pet_service: PetServiceDep) -> PetResponse:
     return await pet_service.create(pet)
 
 
-@router.get("/pets/{pet_id}", response_model=Pet)
-async def get_pet(pet_id: int, pet_service: PetServiceDep) -> Pet:
+@router.get("/pets/{pet_id}", response_model=PetResponse)
+async def get_pet(pet_id: int, pet_service: PetServiceDep) -> PetResponse:
     return await pet_service.get_by_id(pet_id)
 
 
-@router.get("/pets", response_model=list[Pet])
-async def get_all_pets(pet_service: PetServiceDep) -> list[Pet]:
+@router.get("/pets", response_model=list[PetResponse])
+async def get_all_pets(pet_service: PetServiceDep) -> list[PetResponse]:
     return await pet_service.get_all()
