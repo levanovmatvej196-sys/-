@@ -1,6 +1,8 @@
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from project.schemas import (
     PetCreate,
@@ -22,8 +24,14 @@ def get_pet_service(request: Request) -> PetService:
     return request.app.state.pet_service
 
 
+async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
+    async with request.app.state.session() as session:
+        yield session
+
+
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 PetServiceDep = Annotated[PetService, Depends(get_pet_service)]
+DbSessionDep = Annotated[AsyncSession, Depends(get_db_session)]
 
 
 @router.get("/status", response_model=StatusResponse)
@@ -32,35 +40,56 @@ def get_status() -> StatusResponse:
 
 
 @router.post("/signup", response_model=UserResponse)
-async def signup(user: UserCreate, user_service: UserServiceDep) -> UserResponse:
-    created_user = await user_service.signup(user)
+async def signup(
+    user: UserCreate, user_service: UserServiceDep, session: DbSessionDep
+) -> UserResponse:
+    created_user = await user_service.signup(user, session)
     return UserResponse(name=created_user.name, email=created_user.email)
 
 
 @router.get("/users/{login}", response_model=UserResponse)
-async def get_user(login: str, user_service: UserServiceDep) -> UserResponse:
-    user = await user_service.get_by_login(login)
+async def get_user(
+    login: str, user_service: UserServiceDep, session: DbSessionDep
+) -> UserResponse:
+    user = await user_service.get_by_login(login, session)
     return UserResponse(name=user.name, email=user.email)
 
 
 @router.get("/users", response_model=list[UserResponse])
-async def get_all_users(user_service: UserServiceDep) -> list[UserResponse]:
-    users = await user_service.get_all()
+async def get_all_users(
+    user_service: UserServiceDep, session: DbSessionDep
+) -> list[UserResponse]:
+    users = await user_service.get_all(session)
     return [UserResponse(name=user.name, email=user.email) for user in users]
 
 
 @router.post(
     "/pets", status_code=status.HTTP_201_CREATED, response_model=PetResponse
 )
-async def create_pet(pet: PetCreate, pet_service: PetServiceDep) -> PetResponse:
-    return await pet_service.create(pet)
+async def create_pet(
+    pet: PetCreate, pet_service: PetServiceDep, session: DbSessionDep
+) -> PetResponse:
+    return await pet_service.create(pet, session)
+
+
+@router.get("/pets/filter", response_model=list[PetResponse])
+async def filter_pets(
+    species: str,
+    pet_service: PetServiceDep,
+    session: DbSessionDep,
+) -> list[PetResponse]:
+    return await pet_service.get_by_species(species, session)
 
 
 @router.get("/pets/{pet_id}", response_model=PetResponse)
-async def get_pet(pet_id: int, pet_service: PetServiceDep) -> PetResponse:
-    return await pet_service.get_by_id(pet_id)
+async def get_pet(
+    pet_id: int, pet_service: PetServiceDep, session: DbSessionDep
+) -> PetResponse:
+    return await pet_service.get_by_id(pet_id, session)
 
 
 @router.get("/pets", response_model=list[PetResponse])
-async def get_all_pets(pet_service: PetServiceDep) -> list[PetResponse]:
-    return await pet_service.get_all()
+async def get_all_pets(
+    pet_service: PetServiceDep, session: DbSessionDep
+) -> list[PetResponse]:
+    return await pet_service.get_all(session)

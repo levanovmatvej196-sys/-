@@ -1,5 +1,8 @@
-from project.models import Pet, User
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from project.models import Pet, User
 
 class DuplicateUserError(Exception):
     def __init__(self, field: str) -> None:
@@ -12,54 +15,70 @@ class DuplicatePetError(Exception):
 
 
 class UserRepository:
-    def __init__(self) -> None:
-        self.__last_id = 0
-        self.__users_by_id: dict[int, User] = {}
-        self.__user_ids_by_login: dict[str, int] = {}
-        self.__user_ids_by_email: dict[str, int] = {}
-
-    async def save(self, user: User) -> User:
-        login_key = user.login.strip().casefold()
-        email_key = user.email.strip().casefold()
-
-        if login_key in self.__user_ids_by_login:
-            raise DuplicateUserError("login")
-        if email_key in self.__user_ids_by_email:
-            raise DuplicateUserError("email")
-
-        self.__last_id += 1
-        user.id = self.__last_id
-        self.__users_by_id[self.__last_id] = user
-        self.__user_ids_by_login[login_key] = self.__last_id
-        self.__user_ids_by_email[email_key] = self.__last_id
+    async def save(self, user: User, session: AsyncSession) -> User:
+        user.login = user.login.strip().casefold()
+        user.email = user.email.strip().casefold()
+        session.add(user)
+        try:
+            await session.commit()
+        except IntegrityError as error:
+            await session.rollback()
+            message = str(error.orig)
+            if "users.login" in message or "uq_users_login" in message:
+                raise DuplicateUserError("login") from error
+            if "users.email" in message or "uq_users_email" in message:
+                raise DuplicateUserError("email") from error
+            raise
+        await session.refresh(user)
         return user
 
-    async def get_by_id(self, user_id: int) -> User | None:
-        return self.__users_by_id.get(user_id)
+    async def get_by_id(self, user_id: int, session: AsyncSession) -> User | None:
+        return await session.get(User, user_id)
 
-    async def get_by_login(self, login: str) -> User | None:
-        user_id = self.__user_ids_by_login.get(login.strip().casefold())
-        return self.__users_by_id.get(user_id) if user_id is not None else None
+    async def get_by_login(self, login: str, session: AsyncSession) -> User | None:
+        query = select(User).where(User.login == login.strip().casefold())
+        return await session.scalar(query)
 
-    async def has_users(self) -> bool:
-        return bool(self.__users_by_id)
+    async def has_users(self, session: AsyncSession) -> bool:
+        query = select(User.id).limit(1)
+        return await session.scalar(query) is not None
 
-    async def get_all(self) -> list[User]:
-        return list(self.__users_by_id.values())
+    async def get_all(self, session: AsyncSession) -> list[User]:
+        query = select(User).order_by(User.id)
+        result = await session.scalars(query)
+        return list(result.all())
 
 
 class PetRepository:
-    def __init__(self) -> None:
-        self.__pets_by_id: dict[int, Pet] = {}
-
-    async def save(self, pet: Pet) -> Pet:
-        if pet.id in self.__pets_by_id:
+    async def save(self, pet: Pet, session: AsyncSession) -> Pet:
+        if await session.get(Pet, pet.id) is not None:
             raise DuplicatePetError(f"Pet {pet.id} already exists")
-        self.__pets_by_id[pet.id] = pet
+        session.add(pet)
+        try:
+            await session.commit()
+        except IntegrityError as error:
+            await session.rollback()
+            if "pets.id" in str(error.orig):
+                raise DuplicatePetError(f"Pet {pet.id} already exists") from error
+            raise
+        await session.refresh(pet)
         return pet
 
-    async def get_by_id(self, pet_id: int) -> Pet | None:
-        return self.__pets_by_id.get(pet_id)
+    async def get_by_id(self, pet_id: int, session: AsyncSession) -> Pet | None:
+        return await session.get(Pet, pet_id)
 
-    async def get_all(self) -> list[Pet]:
-        return list(self.__pets_by_id.values())
+    async def get_all(self, session: AsyncSession) -> list[Pet]:
+        query = select(Pet).order_by(Pet.id)
+        result = await session.scalars(query)
+        return list(result.all())
+
+    async def get_by_species(
+        self, species: str, session: AsyncSession
+    ) -> list[Pet]:
+        query = (
+            select(Pet)
+            .where(func.lower(Pet.species) == species.strip().casefold())
+            .order_by(Pet.id)
+        )
+        result = await session.scalars(query)
+        return list(result.all())

@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from project.models import Pet, User, UserRole
 from project.repositories import (
@@ -14,14 +15,13 @@ class UserService:
     def __init__(self, user_repository: UserRepository) -> None:
         self.__user_repository = user_repository
 
-    async def signup(self, user: UserCreate) -> User:
+    async def signup(self, user: UserCreate, session: AsyncSession) -> User:
         role = (
             UserRole.ADMIN
-            if not await self.__user_repository.has_users()
+            if not await self.__user_repository.has_users(session)
             else UserRole.USER
         )
         model = User(
-            id=0,
             login=user.login,
             name=user.name,
             email=user.email,
@@ -29,7 +29,7 @@ class UserService:
             role=role,
         )
         try:
-            return await self.__user_repository.save(model)
+            return await self.__user_repository.save(model, session)
         except DuplicateUserError as error:
             label = "логином" if error.field == "login" else "почтой"
             raise HTTPException(
@@ -37,8 +37,8 @@ class UserService:
                 detail=f"Пользователь с таким {label} уже существует",
             ) from error
 
-    async def get_by_id(self, user_id: int) -> User:
-        user = await self.__user_repository.get_by_id(user_id)
+    async def get_by_id(self, user_id: int, session: AsyncSession) -> User:
+        user = await self.__user_repository.get_by_id(user_id, session)
         if user is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -46,8 +46,8 @@ class UserService:
             )
         return user
 
-    async def get_by_login(self, login: str) -> User:
-        user = await self.__user_repository.get_by_login(login)
+    async def get_by_login(self, login: str, session: AsyncSession) -> User:
+        user = await self.__user_repository.get_by_login(login, session)
         if user is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -55,26 +55,26 @@ class UserService:
             )
         return user
 
-    async def get_all(self) -> list[User]:
-        return await self.__user_repository.get_all()
+    async def get_all(self, session: AsyncSession) -> list[User]:
+        return await self.__user_repository.get_all(session)
 
 
 class PetService:
     def __init__(self, pet_repository: PetRepository) -> None:
         self.__pet_repository = pet_repository
 
-    async def create(self, pet: PetCreate) -> Pet:
+    async def create(self, pet: PetCreate, session: AsyncSession) -> Pet:
         model = Pet(**pet.model_dump())
         try:
-            return await self.__pet_repository.save(model)
+            return await self.__pet_repository.save(model, session)
         except DuplicatePetError as error:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Животное с таким id уже существует",
             ) from error
 
-    async def get_by_id(self, pet_id: int) -> Pet:
-        pet = await self.__pet_repository.get_by_id(pet_id)
+    async def get_by_id(self, pet_id: int, session: AsyncSession) -> Pet:
+        pet = await self.__pet_repository.get_by_id(pet_id, session)
         if pet is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -82,5 +82,10 @@ class PetService:
             )
         return pet
 
-    async def get_all(self) -> list[Pet]:
-        return await self.__pet_repository.get_all()
+    async def get_all(self, session: AsyncSession) -> list[Pet]:
+        return await self.__pet_repository.get_all(session)
+
+    async def get_by_species(
+        self, species: str, session: AsyncSession
+    ) -> list[Pet]:
+        return await self.__pet_repository.get_by_species(species, session)
