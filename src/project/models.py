@@ -1,6 +1,5 @@
 from enum import StrEnum
-
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from project.db import Base
@@ -33,3 +32,6 @@ class Pet(Base):
     name: Mapped[str]
     species: Mapped[str]
     age: Mapped[int]
+    owner_id: Mapped[int | None] = mapped_column(   
+        ForeignKey("users.id"), default=None        
+    )                                        

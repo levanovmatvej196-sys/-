@@ -82,3 +82,17 @@ class PetRepository:
         )
         result = await session.scalars(query)
         return list(result.all())
+     async def get_by_owner(
+        self, owner_id: int, session: AsyncSession
+    ) -> list[Pet]:
+        query = select(Pet).where(Pet.owner_id == owner_id).order_by(Pet.id)
+        result = await session.scalars(query)
+        return list(result.all())
+
+    async def set_owner(
+        self, pet: Pet, owner_id: int, session: AsyncSession
+    ) -> Pet:
+        pet.owner_id = owner_id
+        await session.commit()
+        await session.refresh(pet)
+        return pet

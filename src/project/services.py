@@ -60,9 +60,11 @@ class UserService:
 
 
 class PetService:
-    def __init__(self, pet_repository: PetRepository) -> None:
+     def __init__(
+        self, pet_repository: PetRepository, user_repository: UserRepository
+    ) -> None:
         self.__pet_repository = pet_repository
-
+        self.__user_repository = user_repository
     async def create(self, pet: PetCreate, session: AsyncSession) -> Pet:
         model = Pet(**pet.model_dump())
         try:
@@ -89,3 +91,30 @@ class PetService:
         self, species: str, session: AsyncSession
     ) -> list[Pet]:
         return await self.__pet_repository.get_by_species(species, session)
+        async def add_pet_to_user(
+        self, login: str, pet_id: int, session: AsyncSession
+    ) -> Pet:
+        user = await self.__user_repository.get_by_login(login, session)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Пользователь не найден",
+            )
+        pet = await self.get_by_id(pet_id, session)
+        if pet.owner_id is not None and pet.owner_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="У животного уже есть владелец",
+            )
+        return await self.__pet_repository.set_owner(pet, user.id, session)
+
+    async def get_user_pets(
+        self, login: str, session: AsyncSession
+    ) -> list[Pet]:
+        user = await self.__user_repository.get_by_login(login, session)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Пользователь не найден",
+            )
+        return await self.__pet_repository.get_by_owner(user.id, session)

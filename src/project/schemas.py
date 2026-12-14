@@ -26,7 +26,7 @@ class PetResponse(BaseModel):
     name: str
     species: str
     age: int
-
+    owner_id: int | None = None
 
 class UserCreate(BaseModel):
     login: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]

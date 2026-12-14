@@ -22,6 +22,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(lifespan=lifespan)
 app.state.user_service = UserService(UserRepository())
-app.state.pet_service = PetService(PetRepository())
+app.state.pet_service = PetService(PetRepository(), UserRepository())
 
 app.include_router(router)

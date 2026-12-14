@@ -61,7 +61,23 @@ async def get_all_users(
 ) -> list[UserResponse]:
     users = await user_service.get_all(session)
     return [UserResponse(name=user.name, email=user.email) for user in users]
+@router.post(
+    "/users/{login}/pets/{pet_id}", response_model=PetResponse
+)
+async def add_pet_to_user(
+    login: str,
+    pet_id: int,
+    pet_service: PetServiceDep,
+    session: DbSessionDep,
+) -> PetResponse:
+    return await pet_service.add_pet_to_user(login, pet_id, session)
 
+
+@router.get("/users/{login}/pets", response_model=list[PetResponse])
+async def get_user_pets(
+    login: str, pet_service: PetServiceDep, session: DbSessionDep
+) -> list[PetResponse]:
+    return await pet_service.get_user_pets(login, session)
 
 @router.post(
     "/pets", status_code=status.HTTP_201_CREATED, response_model=PetResponse
