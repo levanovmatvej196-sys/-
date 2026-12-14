@@ -33,3 +33,15 @@ class UserCreate(BaseModel):
     name: Annotated[str, StringConstraints(min_length=6, max_length=20)]
     email: Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
     password: Annotated[str, StringConstraints(min_length=6, max_length=32)]
+
+class ArticleCreate(BaseModel):
+    title: str
+    content: str
+
+
+class ArticleResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    content: str

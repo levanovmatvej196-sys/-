@@ -5,14 +5,15 @@ from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from project.schemas import (
+    ArticleCreate,
+    ArticleResponse,
     PetCreate,
     PetResponse,
     StatusResponse,
     UserCreate,
     UserResponse,
 )
-from project.services import PetService, UserService
-
+from project.services import ArticleService, PetService, UserService
 router = APIRouter()
 
 
@@ -22,7 +23,8 @@ def get_user_service(request: Request) -> UserService:
 
 def get_pet_service(request: Request) -> PetService:
     return request.app.state.pet_service
-
+def get_article_service(request: Request) -> ArticleService:
+    return request.app.state.article_service
 
 async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
     async with request.app.state.session() as session:
@@ -31,6 +33,7 @@ async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
 
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 PetServiceDep = Annotated[PetService, Depends(get_pet_service)]
+ArticleServiceDep = Annotated[ArticleService, Depends(get_article_service)]
 DbSessionDep = Annotated[AsyncSession, Depends(get_db_session)]
 
 
@@ -109,3 +112,23 @@ async def get_all_pets(
     pet_service: PetServiceDep, session: DbSessionDep
 ) -> list[PetResponse]:
     return await pet_service.get_all(session)
+
+@router.post(
+    "/users/{user_id}/articles",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ArticleResponse,
+)
+async def create_article(
+    user_id: int,
+    body: ArticleCreate,
+    article_service: ArticleServiceDep,
+    session: DbSessionDep,
+) -> ArticleResponse:
+    return await article_service.create(user_id, body, session)
+
+
+@router.get("/users/{user_id}/articles", response_model=list[ArticleResponse])
+async def get_user_articles(
+    user_id: int, article_service: ArticleServiceDep, session: DbSessionDep
+) -> list[ArticleResponse]:
+    return await article_service.get_by_user(user_id, session)

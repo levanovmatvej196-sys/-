@@ -1,14 +1,14 @@
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from project.models import Pet, User, UserRole
+from sqlalchemy import select
+from project.models import Article, Pet, User, UserRole
 from project.repositories import (
     DuplicatePetError,
     DuplicateUserError,
     PetRepository,
     UserRepository,
 )
-from project.schemas import PetCreate, UserCreate
+from project.schemas import ArticleCreate, PetCreate, UserCreate
 
 
 class UserService:
@@ -118,3 +118,42 @@ class PetService:
                 detail="Пользователь не найден",
             )
         return await self.__pet_repository.get_by_owner(user.id, session)
+class ArticleService:
+    def __init__(self, user_repository: UserRepository) -> None:
+        self.__user_repository = user_repository
+
+    async def create(
+        self, user_id: int, body: ArticleCreate, session: AsyncSession
+    ) -> Article:
+        user = await self.__user_repository.get_by_id(user_id, session)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Пользователь не найден",
+            )
+        model = Article(
+            title=body.title,
+            content=body.content,
+            author_id=user_id,
+        )
+        session.add(model)
+        await session.commit()
+        await session.refresh(model)
+        return model
+
+    async def get_by_user(
+        self, user_id: int, session: AsyncSession
+    ) -> list[Article]:
+        user = await self.__user_repository.get_by_id(user_id, session)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Пользователь не найден",
+            )
+        query = (
+            select(Article)
+            .where(Article.author_id == user_id)
+            .order_by(Article.id)
+        )
+        result = await session.scalars(query)
+        return list(result.all())

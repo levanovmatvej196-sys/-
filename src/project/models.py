@@ -1,6 +1,6 @@
 from enum import StrEnum
 from sqlalchemy import ForeignKey, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from project.db import Base
 
@@ -23,7 +23,7 @@ class User(Base):
     email: Mapped[str]
     password: Mapped[str]
     role: Mapped[UserRole]
-
+    articles: Mapped[list["Article"]] = relationship(back_populates="author")
 
 class Pet(Base):
     __tablename__ = "pets"
@@ -35,3 +35,12 @@ class Pet(Base):
     owner_id: Mapped[int | None] = mapped_column(   
         ForeignKey("users.id"), default=None        
     )                                        
+class Article(Base):
+    __tablename__ = "articles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str]
+    content: Mapped[str]
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+
+    author: Mapped[User] = relationship(back_populates="articles")

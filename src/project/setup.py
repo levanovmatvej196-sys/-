@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from project.repositories import PetRepository, UserRepository
 from project.router import router
-from project.services import PetService, UserService
+from project.services import ArticleService, PetService, UserService
 
 
 @asynccontextmanager
@@ -23,5 +23,5 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(lifespan=lifespan)
 app.state.user_service = UserService(UserRepository())
 app.state.pet_service = PetService(PetRepository(), UserRepository())
-
+app.state.article_service = ArticleService(UserRepository())
 app.include_router(router)
